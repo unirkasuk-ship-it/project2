@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Каталог товаров</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+<div x-data="productStore()" x-cloak>
+    
+    <!-- Шапка -->
+    <header class="bg-white shadow-md sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <!-- Логотип и навигация -->
+                <div class="flex items-center gap-6">
+                    <a href="index.html" class="text-2xl font-bold text-purple-600">
+                        🛍️ Магазин
+                    </a>
+                    <a href="todos.html" class="text-gray-600 hover:text-purple-600 transition">
+                        → Задачи
+                    </a>
+                </div>
+                
+                <!-- Корзина -->
+                <button @click="cartOpen = true" 
+                        class="relative bg-purple-600 text-white px-6 py-2 rounded-full
+                               hover:bg-purple-700 transition-colors">
+                    🛒 Корзина
+                    <span x-show="cartCount > 0"
+                          x-text="cartCount"
+                          class="absolute -top-2 -right-2 bg-red-500 text-white 
+                                 text-xs w-6 h-6 rounded-full flex items-center justify-center
+                                 animate-pulse">
+                    </span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        
+        <!-- Фильтры -->
+        <div class="bg-white rounded-xl p-6 shadow-md mb-8">
+            <div class="flex flex-wrap gap-4 items-center">
+                <!-- Поиск -->
+                <div class="flex-1 min-w-64">
+                    <input type="text" 
+                           x-model="search"
+                           placeholder="🔍 Поиск товаров..."
+                           class="w-full px-4 py-2 border-2 border-gray-200 rounded-lg
+                                  focus:border-purple-500 focus:outline-none transition">
+                </div>
+                
+                <!-- Фильтр по категории -->
+                <select x-model="category"
+                        class="px-4 py-2 border-2 border-gray-200 rounded-lg
+                               focus:border-purple-500 focus:outline-none transition">
+                    <option value="">Все категории</option>
+                    <option value="electronics">📱 Электроника</option>
+                    <option value="clothing">👕 Одежда</option>
+                    <option value="food">🍔 Еда</option>
+                </select>
+                
+                <!-- Сортировка -->
+                <select x-model="sort"
+                        class="px-4 py-2 border-2 border-gray-200 rounded-lg
+                               focus:border-purple-500 focus:outline-none transition">
+                    <option value="">Без сортировки</option>
+                    <option value="price-asc">💰 Сначала дешевле</option>
+                    <option value="price-desc">💎 Сначала дороже</option>
+                    <option value="name">📝 По названию</option>
+                </select>
+            </div>
+            
+            <!-- Статистика -->
+            <div class="mt-4 text-gray-600">
+                Найдено товаров: <span x-text="filteredProducts.length" class="font-bold text-purple-600"></span>
+            </div>
+        </div>
+
+        <!-- Сетка товаров -->
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            
+            <template x-for="product in filteredProducts" :key="product.id">
+                <div class="bg-white rounded-xl shadow-md overflow-hidden
+                            transform transition-all duration-300 hover:shadow-xl hover:-translate-y-1"
+                     x-data="{ showDetails: false }">
+                    
+                    <!-- Изображение -->
+                    <div class="relative h-48 bg-gradient-to-br from-purple-100 to-pink-100 
+                                flex items-center justify-center text-6xl">
+                        <span x-text="product.emoji"></span>
+                        
+                        <!-- Бейдж категории -->
+                        <span class="absolute top-2 left-2 bg-white/80 backdrop-blur 
+                                     px-2 py-1 rounded-full text-xs font-medium"
+                              x-text="getCategoryLabel(product.category)">
+                        </span>
+                        
+                        <!-- Кнопка избранного -->
+                        <button @click="toggleFavorite(product.id)"
+                                class="absolute top-2 right-2 w-8 h-8 rounded-full 
+                                       bg-white/80 backdrop-blur flex items-center justify-center
+                                       transition-transform hover:scale-110"
+                                :class="product.favorite ? 'text-red-500' : 'text-gray-400'">
+                            <span x-text="product.favorite ? '❤️' : '🤍'"></span>
+                        </button>
+                    </div>
+                    
+                    <!-- Контент -->
+                    <div class="p-4">
+                        <h3 class="font-bold text-gray-800 text-lg mb-1" x-text="product.name"></h3>
+                        
+                        <!-- Рейтинг -->
+                        <div class="flex items-center gap-1 mb-2">
+                            <template x-for="i in 5">
+                                <span class="text-sm" 
+                                      :class="i <= product.rating ? 'text-yellow-400' : 'text-gray-300'">
+                                    ★
+                                </span>
+                            </template>
+                            <span class="text-gray-500 text-sm" x-text="'(' + product.reviews + ')'"></span>
+                        </div>
+                        
+                        <!-- Описание -->
+                        <p class="text-gray-600 text-sm mb-3" 
+                           x-show="showDetails"
+                           x-transition
+                           x-text="product.description">
+                        </p>
+                        
+                        <button @click="showDetails = !showDetails"
+                                class="text-purple-600 text-sm hover:underline mb-3">
+                            <span x-text="showDetails ? 'Скрыть ↑' : 'Подробнее ↓'"></span>
+                        </button>
+                        
+                        <!-- Цена и кнопка -->
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <span class="text-2xl font-bold text-purple-600" 
+                                      x-text="product.price + ' ₽'"></span>
+                                <span x-show="product.oldPrice" 
+                                      class="text-gray-400 line-through text-sm ml-1"
+                                      x-text="product.oldPrice + ' ₽'">
+                                </span>
+                            </div>
+                            
+                            <button @click="addToCart(product)"
+                                    class="bg-purple-600 text-white px-4 py-2 rounded-lg
+                                           hover:bg-purple-700 active:scale-95 transition-all"
+                                    :class="isInCart(product.id) && 'bg-green-500 hover:bg-green-600'">
+                                <span x-text="isInCart(product.id) ? '✓ В корзине' : '+ Добавить'"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </template>
+            
+        </div>
+        
+        <!-- Пустое состояние -->
+        <div x-show="filteredProducts.length === 0" 
+             class="text-center py-16">
+            <div class="text-6xl mb-4">🔍</div>
+            <h3 class="text-xl font-bold text-gray-600">Ничего не найдено</h3>
+            <p class="text-gray-500">Попробуйте изменить параметры поиска</p>
+        </div>
+    </main>
+
+    <!-- Модальное окно корзины -->
+    <div x-show="cartOpen" 
+         x-transition:enter="transition ease-out duration-300"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-200"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+         @click.self="cartOpen = false">
+        
+        <div class="bg-white rounded-2xl w-full max-w-lg max-h-[80vh] overflow-hidden shadow-2xl"
+             x-transition:enter="transition ease-out duration-300"
+             x-transition:enter-start="opacity-0 scale-90"
+             x-transition:enter-end="opacity-100 scale-100">
+            
+            <!-- Заголовок корзины -->
+            <div class="bg-purple-600 text-white p-4 flex justify-between items-center">
+                <h2 class="text-xl font-bold">🛒 Корзина</h2>
+                <button @click="cartOpen = false" 
+                        class="hover:bg-white/20 rounded-full p-1 transition">
+                    ✕
+                </button>
+            </div>
+            
+            <!-- Содержимое корзины -->
+            <div class="p-4 overflow-y-auto max-h-[50vh]">
+                <template x-if="cart.length === 0">
+                    <div class="text-center py-8 text-gray-500">
+                        <div class="text-4xl mb-2">🛒</div>
+                        Корзина пуста
+                    </div>
+                </template>
+                
+                <template x-for="item in cart" :key="item.id">
+                    <div class="flex items-center gap-4 p-3 bg-gray-50 rounded-lg mb-2">
+                        <span class="text-3xl" x-text="item.emoji"></span>
+                        <div class="flex-1">
+                            <div class="font-medium" x-text="item.name"></div>
+                            <div class="text-purple-600" x-text="item.price + ' ₽'"></div>
+                        </div>
+                        
+                        <!-- Количество -->
+                        <div class="flex items-center gap-2">
+                            <button @click="updateQuantity(item.id, -1)"
+                                    class="w-8 h-8 bg-gray-200 rounded-full hover:bg-gray-300 transition">
+                                −
+                            </button>
+                            <span class="w-8 text-center font-bold" x-text="item.quantity"></span>
+                            <button @click="updateQuantity(item.id, 1)"
+                                    class="w-8 h-8 bg-gray-200 rounded-full hover:bg-gray-300 transition">
+                                +
+                            </button>
+                        </div>
+                        
+                        <button @click="removeFromCart(item.id)"
+                                class="text-red-500 hover:bg-red-50 p-2 rounded-lg transition">
+                            🗑️
+                        </button>
+                    </div>
+                </template>
+            </div>
+            
+            <!-- Итого -->
+            <div x-show="cart.length > 0" class="border-t p-4 bg-gray-50">
+                <div class="flex justify-between items-center mb-4">
+                    <span class="text-lg">Итого:</span>
+                    <span class="text-2xl font-bold text-purple-600" x-text="cartTotal + ' ₽'"></span>
+                </div>
+                <button @click="checkout()"
+                        class="w-full bg-green-500 text-white py-3 rounded-lg font-bold
+                               hover:bg-green-600 transition">
+                    💳 Оформить заказ
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Уведомление -->
+    <div x-show="notification.show"
+         x-transition:enter="transition ease-out duration-300"
+         x-transition:enter-start="opacity-0 translate-y-4"
+         x-transition:enter-end="opacity-100 translate-y-0"
+         x-transition:leave="transition ease-in duration-200"
+         x-transition:leave-start="opacity-100 translate-y-0"
+         x-transition:leave-end="opacity-0 translate-y-4"
+         class="fixed bottom-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg">
+        <span x-text="notification.message"></span>
+    </div>
+</div>
+
+<script>
+function productStore() {
+    return {
+        search: '',
+        category: '',
+        sort: '',
+        cartOpen: false,
+        cart: [],
+        notification: { show: false, message: '' },
+        
+        products: [
+            { id: 1, name: 'iPhone 15 Pro', price: 89990, oldPrice: 99990, emoji: '📱', 
+              category: 'electronics', rating: 5, reviews: 234, favorite: false,
+              description: 'Флагманский смартфон Apple с чипом A17 Pro и титановым корпусом.' },
+            { id: 2, name: 'MacBook Air M2', price: 119990, emoji: '💻', 
+              category: 'electronics', rating: 5, reviews: 156, favorite: false,
+              description: 'Тонкий и легкий ноутбук с невероятной производительностью.' },
+            { id: 3, name: 'AirPods Pro', price: 24990, oldPrice: 29990, emoji: '🎧', 
+              category: 'electronics', rating: 4, reviews: 89, favorite: true,
+              description: 'Беспроводные наушники с активным шумоподавлением.' },
+            { id: 4, name: 'Худи Premium', price: 4990, emoji: '👕', 
+              category: 'clothing', rating: 4, reviews: 67, favorite: false,
+              description: 'Мягкое худи из органического хлопка премиум качества.' },
+            { id: 5, name: 'Кроссовки Sport', price: 7990, oldPrice: 9990, emoji: '👟', 
+              category: 'clothing', rating: 4, reviews: 123, favorite: false,
+              description: 'Легкие беговые кроссовки с амортизацией.' },
+            { id: 6, name: 'Бургер Deluxe', price: 490, emoji: '🍔', 
+              category: 'food', rating: 5, reviews: 456, favorite: false,
+              description: 'Сочный бургер с двойной котлетой и фирменным соусом.' },
+            { id: 7, name: 'Пицца Маргарита', price: 590, emoji: '🍕', 
+              category: 'food', rating: 5, reviews: 321, favorite: true,
+              description: 'Классическая итальянская пицца на тонком тесте.' },
+            { id: 8, name: 'Смарт-часы', price: 19990, emoji: '⌚', 
+              category: 'electronics', rating: 4, reviews: 78, favorite: false,
+              description: 'Умные часы с мониторингом здоровья и GPS.' },
+        ],
+        
+        get filteredProducts() {
+            let result = [...this.products];
+            
+            // Поиск
+            if (this.search) {
+                const query = this.search.toLowerCase();
+                result = result.filter(p => 
+                    p.name.toLowerCase().includes(query) ||
+                    p.description.toLowerCase().includes(query)
+                );
+            }
+            
+            // Фильтр по категории
+            if (this.category) {
+                result = result.filter(p => p.category === this.category);
+            }
+            
+            // Сортировка
+            if (this.sort === 'price-asc') {
+                result.sort((a, b) => a.price - b.price);
+            } else if (this.sort === 'price-desc') {
+                result.sort((a, b) => b.price - a.price);
+            } else if (this.sort === 'name') {
+                result.sort((a, b) => a.name.localeCompare(b.name));
+            }
+            
+            return result;
+        },
+        
+        get cartCount() {
+            return this.cart.reduce((sum, item) => sum + item.quantity, 0);
+        },
+        
+        get cartTotal() {
+            return this.cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+        },
+        
+        getCategoryLabel(cat) {
+            const labels = {
+                electronics: '📱 Электроника',
+                clothing: '👕 Одежда',
+                food: '🍔 Еда'
+            };
+            return labels[cat] || cat;
+        },
+        
+        toggleFavorite(id) {
+            const product = this.products.find(p => p.id === id);
+            if (product) product.favorite = !product.favorite;
+        },
+        
+        isInCart(id) {
+            return this.cart.some(item => item.id === id);
+        },
+        
+        addToCart(product) {
+            const existing = this.cart.find(item => item.id === product.id);
+            if (existing) {
+                existing.quantity++;
+            } else {
+                this.cart.push({ ...product, quantity: 1 });
+            }
+            this.showNotification('✓ Добавлено в корзину');
+        },
+        
+        updateQuantity(id, delta) {
+            const item = this.cart.find(i => i.id === id);
+            if (item) {
+                item.quantity += delta;
+                if (item.quantity <= 0) {
+                    this.removeFromCart(id);
+                }
+            }
+        },
+        
+        removeFromCart(id) {
+            this.cart = this.cart.filter(item => item.id !== id);
+        },
+        
+        checkout() {
+            this.showNotification('🎉 Заказ оформлен!');
+            this.cart = [];
+            this.cartOpen = false;
+        },
+        
+        showNotification(message) {
+            this.notification = { show: true, message };
+            setTimeout(() => {
+                this.notification.show = false;
+            }, 2000);
+        }
+    }
+}
+</script>
+
+</body>
+</html>

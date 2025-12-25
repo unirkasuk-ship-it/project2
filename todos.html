@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Список задач</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-500 to-purple-600 min-h-screen py-8">
+
+<div x-data="todoApp()" x-cloak class="container mx-auto px-4 max-w-2xl">
+    
+    <!-- Шапка -->
+    <div class="text-center mb-8">
+        <a href="index.html" class="text-white/80 hover:text-white transition mb-4 inline-block">
+            ← На главную
+        </a>
+        <h1 class="text-4xl font-bold text-white mb-2">✅ Мои задачи</h1>
+        <p class="text-blue-100">
+            <a href="products.html" class="hover:underline">→ Перейти к товарам</a>
+        </p>
+    </div>
+
+    <!-- Основная карточка -->
+    <div class="bg-white rounded-2xl shadow-2xl overflow-hidden">
+        
+        <!-- Форма добавления -->
+        <div class="p-6 bg-gradient-to-r from-blue-500 to-purple-500">
+            <form @submit.prevent="addTodo()" class="flex gap-3">
+                <input type="text" 
+                       x-model="newTodo"
+                       placeholder="Добавить новую задачу..."
+                       class="flex-1 px-4 py-3 rounded-xl border-2 border-transparent
+                              focus:border-white focus:outline-none transition
+                              placeholder-gray-400"
+                       @keydown.escape="newTodo = ''">
+                
+                <!-- Выбор приоритета -->
+                <select x-model="newPriority"
+                        class="px-3 py-3 rounded-xl bg-white/90 focus:outline-none">
+                    <option value="low">🟢 Низкий</option>
+                    <option value="medium">🟡 Средний</option>
+                    <option value="high">🔴 Высокий</option>
+                </select>
+                
+                <button type="submit"
+                        class="bg-white text-purple-600 px-6 py-3 rounded-xl font-bold
+                               hover:bg-purple-50 active:scale-95 transition-all
+                               disabled:opacity-50 disabled:cursor-not-allowed"
+                        :disabled="!newTodo.trim()">
+                    + Добавить
+                </button>
+            </form>
+        </div>
+
+        <!-- Статистика -->
+        <div class="grid grid-cols-4 gap-4 p-4 bg-gray-50 border-b">
+            <div class="text-center">
+                <div class="text-2xl font-bold text-gray-800" x-text="todos.length"></div>
+                <div class="text-sm text-gray-500">Всего</div>
+            </div>
+            <div class="text-center">
+                <div class="text-2xl font-bold text-green-500" x-text="completedCount"></div>
+                <div class="text-sm text-gray-500">Готово</div>
+            </div>
+            <div class="text-center">
+                <div class="text-2xl font-bold text-blue-500" x-text="activeCount"></div>
+                <div class="text-sm text-gray-500">Активных</div>
+            </div>
+            <div class="text-center">
+                <div class="text-2xl font-bold text-purple-500" x-text="progressPercent + '%'"></div>
+                <div class="text-sm text-gray-500">Прогресс</div>
+            </div>
+        </div>
+        
+        <!-- Прогресс-бар -->
+        <div class="h-2 bg-gray-200">
+            <div class="h-full bg-gradient-to-r from-green-400 to-green-500 transition-all duration-500"
+                 :style="'width: ' + progressPercent + '%'">
+            </div>
+        </div>
+
+        <!-- Фильтры -->
+        <div class="flex gap-2 p-4 border-b bg-gray-50 flex-wrap">
+            <button @click="filter = 'all'"
+                    class="px-4 py-2 rounded-lg transition-all"
+                    :class="filter === 'all' 
+                        ? 'bg-purple-600 text-white' 
+                        : 'bg-gray-200 hover:bg-gray-300'">
+                📋 Все
+            </button>
+            <button @click="filter = 'active'"
+                    class="px-4 py-2 rounded-lg transition-all"
+                    :class="filter === 'active' 
+                        ? 'bg-blue-600 text-white' 
+                        : 'bg-gray-200 hover:bg-gray-300'">
+                ⏳ Активные
+            </button>
+            <button @click="filter = 'completed'"
+                    class="px-4 py-2 rounded-lg transition-all"
+                    :class="filter === 'completed' 
+                        ? 'bg-green-600 text-white' 
+                        : 'bg-gray-200 hover:bg-gray-300'">
+                ✅ Выполненные
+            </button>
+            
+            <div class="flex-1"></div>
+            
+            <!-- Сортировка -->
+            <select x-model="sortBy"
+                    class="px-3 py-2 rounded-lg bg-gray-200 focus:outline-none">
+                <option value="date">📅 По дате</option>
+                <option value="priority">⚡ По приоритету</option>
+                <option value="name">📝 По названию</option>
+            </select>
+            
+            <!-- Кнопка очистки -->
+            <button @click="clearCompleted()"
+                    x-show="completedCount > 0"
+                    class="px-4 py-2 rounded-lg bg-red-100 text-red-600 
+                           hover:bg-red-200 transition">
+                🗑️ Очистить
+            </button>
+        </div>
+
+        <!-- Список задач -->
+        <ul class="divide-y divide-gray-100">
+            <template x-for="todo in filteredTodos" :key="todo.id">
+                <li class="group flex items-center gap-4 p-4 hover:bg-gray-50 transition"
+                    :class="todo.completed && 'bg-green-50'">
+                    
+                    <!-- Чекбокс -->
+                    <button @click="toggleTodo(todo.id)"
+                            class="w-6 h-6 rounded-full border-2 flex items-center justify-center
+                                   transition-all hover:scale-110"
+                            :class="todo.completed 
+                                ? 'bg-green-500 border-green-500 text-white' 
+                                : 'border-gray-300 hover:border-green-500'">
+                        <span x-show="todo.completed" class="text-sm">✓</span>
+                    </button>
+                    
+                    <!-- Индикатор приоритета -->
+                    <span class="text-xl" x-text="getPriorityEmoji(todo.priority)"></span>
+                    
+                    <!-- Текст задачи -->
+                    <div class="flex-1">
+                        <template x-if="editingId !== todo.id">
+                            <div>
+                                <span class="block transition-all"
+                                      :class="todo.completed && 'line-through text-gray-400'"
+                                      x-text="todo.text">
+                                </span>
+                                <span class="text-xs text-gray-400" x-text="formatDate(todo.createdAt)"></span>
+                            </div>
+                        </template>
+                        
+                        <!-- Режим редактирования -->
+                        <template x-if="editingId === todo.id">
+                            <input type="text" 
+                                   x-model="editingText"
+                                   @keydown.enter="saveEdit(todo.id)"
+                                   @keydown.escape="cancelEdit()"
+                                   @blur="saveEdit(todo.id)"
+                                   class="w-full px-2 py-1 border rounded focus:outline-none 
+                                          focus:border-purple-500"
+                                   x-ref="editInput">
+                        </template>
+                    </div>
+                    
+                    <!-- Действия -->
+                    <div class="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button @click="startEdit(todo)"
+                                class="p-2 rounded-lg hover:bg-blue-100 text-blue-500 transition"
+                                x-show="editingId !== todo.id">
+                            ✏️
+                        </button>
+                        <button @click="deleteTodo(todo.id)"
+                                class="p-2 rounded-lg hover:bg-red-100 text-red-500 transition">
+                            🗑️
+                        </button>
+                    </div>
+                </li>
+            </template>
+        </ul>
+        
+        <!-- Пустое состояние -->
+        <div x-show="filteredTodos.length === 0" class="p-12 text-center text-gray-500">
+            <div class="text-6xl mb-4">
+                <span x-show="filter === 'all'">📝</span>
+                <span x-show="filter === 'active'">🎉</span>
+                <span x-show="filter === 'completed'">⏳</span>
+            </div>
+            <p x-show="filter === 'all'">Добавьте первую задачу</p>
+            <p x-show="filter === 'active'">Все задачи выполнены!</p>
+            <p x-show="filter === 'completed'">Нет выполненных задач</p>
+        </div>
+
+        <!-- Быстрые действия -->
+        <div class="p-4 bg-gray-50 border-t flex gap-4 flex-wrap">
+            <button @click="addSampleTodos()"
+                    class="text-purple-600 hover:underline text-sm">
+                ✨ Добавить примеры
+            </button>
+            <button @click="toggleAll()"
+                    class="text-purple-600 hover:underline text-sm"
+                    x-show="todos.length > 0">
+                <span x-text="allCompleted ? '↩️ Снять все отметки' : '✅ Отметить все'"></span>
+            </button>
+        </div>
+    </div>
+    
+    <!-- Подсказки -->
+    <div class="mt-6 text-center text-white/70 text-sm">
+        💡 Совет: используйте Enter для добавления, Escape для отмены
+    </div>
+</div>
+
+<script>
+function todoApp() {
+    return {
+        todos: JSON.parse(localStorage.getItem('todos') || '[]'),
+        newTodo: '',
+        newPriority: 'medium',
+        filter: 'all',
+        sortBy: 'date',
+        editingId: null,
+        editingText: '',
+        
+        init() {
+            // Сохранение в localStorage при изменениях
+            this.$watch('todos', (value) => {
+                localStorage.setItem('todos', JSON.stringify(value));
+            });
+        },
+        
+        get filteredTodos() {
+            let result = [...this.todos];
+            
+            // Фильтрация
+            if (this.filter === 'active') {
+                result = result.filter(t => !t.completed);
+            } else if (this.filter === 'completed') {
+                result = result.filter(t => t.completed);
+            }
+            
+            // Сортировка
+            const priorityOrder = { high: 3, medium: 2, low: 1 };
+            
+            if (this.sortBy === 'priority') {
+                result.sort((a, b) => priorityOrder[b.priority] - priorityOrder[a.priority]);
+            } else if (this.sortBy === 'name') {
+                result.sort((a, b) => a.text.localeCompare(b.text));
+            } else {
+                result.sort((a, b) => b.createdAt - a.createdAt);
+            }
+            
+            return result;
+        },
+        
+        get completedCount() {
+            return this.todos.filter(t => t.completed).length;
+        },
+        
+        get activeCount() {
+            return this.todos.filter(t => !t.completed).length;
+        },
+        
+        get progressPercent() {
+            if (this.todos.length === 0) return 0;
+            return Math.round((this.completedCount / this.todos.length) * 100);
+        },
+        
+        get allCompleted() {
+            return this.todos.length > 0 && this.todos.every(t => t.completed);
+        },
+        
+        addTodo() {
+            if (!this.newTodo.trim()) return;
+            
+            this.todos.push({
+                id: Date.now(),
+                text: this.newTodo.trim(),
+                completed: false,
+                priority: this.newPriority,
+                createdAt: Date.now()
+            });
+            
+            this.newTodo = '';
+            this.newPriority = 'medium';
+        },
+        
+        toggleTodo(id) {
+            const todo = this.todos.find(t => t.id === id);
+            if (todo) todo.completed = !todo.completed;
+        },
+        
+        deleteTodo(id) {
+            this.todos = this.todos.filter(t => t.id !== id);
+        },
+        
+        startEdit(todo) {
+            this.editingId = todo.id;
+            this.editingText = todo.text;
+            this.$nextTick(() => {
+                this.$refs.editInput?.focus();
+            });
+        },
+        
+        saveEdit(id) {
+            if (this.editingText.trim()) {
+                const todo = this.todos.find(t => t.id === id);
+                if (todo) todo.text = this.editingText.trim();
+            }
+            this.cancelEdit();
+        },
+        
+        cancelEdit() {
+            this.editingId = null;
+            this.editingText = '';
+        },
+        
+        clearCompleted() {
+            this.todos = this.todos.filter(t => !t.completed);
+        },
+        
+        toggleAll() {
+            const allDone = this.allCompleted;
+            this.todos.forEach(t => t.completed = !allDone);
+        },
+        
+        getPriorityEmoji(priority) {
+            const emojis = { low: '🟢', medium: '🟡', high: '🔴' };
+            return emojis[priority] || '🟡';
+        },
+        
+        formatDate(timestamp) {
+            const date = new Date(timestamp);
+            return date.toLocaleDateString('ru-RU', { 
+                day: 'numeric', 
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        },
+        
+        addSampleTodos() {
+            const samples = [
+                { text: 'Изучить TailwindCSS', priority: 'high' },
+                { text: 'Освоить AlpineJS', priority: 'high' },
+                { text: 'Сделать проект', priority: 'medium' },
+                { text: 'Выпить кофе ☕', priority: 'low' },
+                { text: 'Отдохнуть 🏖️', priority: 'low' }
+            ];
+            
+            samples.forEach(sample => {
+                this.todos.push({
+                    id: Date.now() + Math.random(),
+                    text: sample.text,
+                    completed: false,
+                    priority: sample.priority,
+                    createdAt: Date.now()
+                });
+            });
+        }
+    }
+}
+</script>
+
+</body>
+</html>
